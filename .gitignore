@@ -1,0 +1,15 @@
+# Virtual environment (big, and everyone makes their own)
+.venv/
+
+# Passwords and API keys: never upload these
+.env
+.env.*
+.streamlit/secrets.toml
+
+# Personal Claude Code settings
+.claude/
+
+# Files Python and macOS create automatically
+__pycache__/
+*.pyc
+.DS_Store
