@@ -1,4 +1,4 @@
-"""The NIFTY page: pick a strategy, and see its numbers, chart and risk.
+"""Asks for a NIFTY trade, and shows its numbers, chart, risk and sums.
 
 All the math comes from payoff_engine.py. This file only asks and shows.
 """
@@ -7,8 +7,16 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from chart import BLUE, GRAY, GREEN, RED
-from payoff_engine import NIFTY_LOT_SIZE, UNLIMITED, analyze, payoff_curve
+from payoff_engine import (
+    NIFTY_LOT_SIZE,
+    UNLIMITED,
+    analyze,
+    leg_profit,
+    payoff_curve,
+    profit_per_unit,
+)
+
+BLUE, GRAY, GREEN, RED = "#338ced", "#a3a1b8", "#0aac23", "#dc3c3d"
 
 STRATEGIES = {
     "Call": "One call. The buyer gains when NIFTY rises.",
@@ -17,6 +25,20 @@ STRATEGIES = {
     "move either way.",
     "Strangle": "A call at a higher strike and a put at a lower strike. It's cheaper "
     "than a straddle, but NIFTY must move further.",
+}
+
+
+def option(action, kind, strike, premium):
+    return {"action": action, "type": kind, "strike": strike, "premium": premium, "lots": 1}
+
+
+EXAMPLES = {
+    ":material/trending_up: NIFTY will go up": [option("buy", "call", 24000, 150)],
+    ":material/trending_down: NIFTY will go down": [option("buy", "put", 24000, 140)],
+    ":material/swap_vert: A big move, either way": [
+        option("buy", "call", 24000, 150), option("buy", "put", 24000, 140)],
+    ":material/trending_flat: Not much will happen": [
+        option("sell", "call", 24200, 80), option("sell", "put", 23800, 70)],
 }
 
 
@@ -33,6 +55,28 @@ def points(price):
     return f"{price:,.2f}".removesuffix(".00")
 
 
+def describe(trade):
+    """Say the trade in words, such as: Buy 1 lot 24,000 call at ₹150"""
+    return " + ".join(
+        f"{leg['action'].capitalize()} {leg['lots']} {'lot' if leg['lots'] == 1 else 'lots'} "
+        f"{points(leg['strike'])} {leg['type']} at {rupees(leg['premium'])}"
+        for leg in trade["legs"]
+    )
+
+
+def choose_example():
+    """Let the person pick an example. Returns the trade, or None."""
+    st.markdown("**What do you think NIFTY will do?** The numbers are made up.")
+    choice = st.segmented_control(
+        "Examples", list(EXAMPLES), label_visibility="collapsed", key="example"
+    )
+    if choice is None:
+        return None
+    trade = {"underlying": "NIFTY", "legs": EXAMPLES[choice]}
+    st.markdown(f"One trade for that view: **{describe(trade)}**")
+    return trade
+
+
 def ask_strategy():
     """Ask the questions. Returns the trade in our agreed format, or None."""
     left, right = st.columns(2)
@@ -46,13 +90,13 @@ def ask_strategy():
 
     def ask_strike(label, value, key):
         return st.number_input(
-            label, min_value=50, max_value=200_000, value=value, step=50, key=key,
+            label, min_value=5_000, max_value=100_000, value=value, step=50, key=key,
             help="The NIFTY level fixed in the contract.",
         )
 
     def ask_premium(label, value, key):
         return st.number_input(
-            label, min_value=0.05, max_value=50_000.0, value=value, step=5.0, key=key,
+            label, min_value=0.05, max_value=4_999.0, value=value, step=5.0, key=key,
             help="The option's price per unit, as shown in a broker app.",
         )
 
@@ -85,10 +129,6 @@ def ask_strategy():
     if name == "Strangle" and legs["call"][0] <= legs["put"][0]:
         st.warning("In a strangle, the call strike must be higher than the put strike.")
         return None
-    if has_put and legs["put"][1] >= legs["put"][0]:
-        st.warning("The put costs as much as its strike or more. Please check the numbers.")
-        return None
-
     return {
         "underlying": "NIFTY",
         "legs": [
@@ -141,46 +181,127 @@ def nifty_chart(trade, breakevens):
                  padding={"top": 24, "left": 5, "right": 15, "bottom": 5})
 
 
+def explain_legs(trade):
+    """What each option in the trade means."""
+    for leg in trade["legs"]:
+        strike, price = points(leg["strike"]), rupees(leg["premium"])
+        side = "above" if leg["type"] == "call" else "below"
+        if leg["action"] == "buy":
+            text = f"You pay {price} per unit. It pays you if NIFTY ends {side} {strike}."
+        else:
+            text = (f"You are paid {price} per unit. You must pay the buyer if NIFTY "
+                    f"ends {side} {strike}.")
+        st.markdown(f"- **{leg['action'].capitalize()} the {strike} {leg['type']}:** {text}")
+    with st.expander("What do these words mean?"):
+        st.markdown(
+            "- **Call:** gains value when NIFTY rises.\n"
+            "- **Put:** gains value when NIFTY falls.\n"
+            "- **Strike:** the NIFTY level fixed in the contract.\n"
+            "- **Premium:** the price of the option. The seller keeps it whatever happens.\n"
+            "- **Expiry:** the day the contract ends.\n"
+            f"- **Lot:** options trade in bundles. This app uses {NIFTY_LOT_SIZE} units per lot.\n"
+            "- **Breakeven:** the NIFTY level where you neither make nor lose money."
+        )
+
+
+def find_zones(trade, breakevens):
+    """Split NIFTY into zones at the breakevens. Returns (where you gain, where you lose)."""
+    evens = [f"**{points(b)}**" for b in breakevens]
+    edges = [0, *breakevens, (breakevens or [0])[-1] + 200_000]
+    gains, losses = [], []
+    for i in range(len(edges) - 1):
+        if not breakevens:
+            words = "anywhere"
+        elif i == 0:
+            words = f"below {evens[0]}"
+        elif i == len(breakevens):
+            words = f"above {evens[-1]}"
+        else:
+            words = f"between {evens[i - 1]} and {evens[i]}"
+        profit = profit_per_unit(trade["legs"], (edges[i] + edges[i + 1]) / 2)
+        if profit > 0:
+            gains.append(words)
+        elif profit < 0:
+            losses.append(words)
+    return gains, losses
+
+
 def explain_risk(trade, result):
     """A few plain sentences about what can go wrong."""
-    legs = trade["legs"]
-    kinds = {leg["type"] for leg in legs}
-    best, worst = (rupees(result["position"][key]) for key in ("max_profit", "max_loss"))
-    evens = [f"**{points(b)}**" for b in result["breakevens"]]
+    gains, losses = find_zones(trade, result["breakevens"])
+    worst = result["position"]["max_loss"]
+    lines = []
+    if gains:
+        lines.append(f"- You make money if NIFTY ends {' or '.join(gains)}.")
+    if losses:
+        lines.append(f"- You lose money if it ends {' or '.join(losses)}.")
 
-    if len(kinds) == 2:
-        outside = f"below {evens[0]} or above {evens[1]}"
-        inside = f"between {evens[0]} and {evens[1]}"
-    elif "call" in kinds:
-        outside, inside = f"above {evens[0]}", f"below {evens[0]}"
-    else:
-        outside, inside = f"below {evens[0]}", f"above {evens[0]}"
+    if all(leg["action"] == "buy" for leg in trade["legs"]):
+        lines.append(f"- The most you can lose is the **{rupees(worst)}** you pay at the start.")
+    elif all(leg["action"] == "sell" for leg in trade["legs"]):
+        best = rupees(result["position"]["max_profit"])
+        lines.append(f"- You are paid **{best}** at the start. That's the most you can make.")
+    st.markdown("\n".join(lines))
 
-    if legs[0]["action"] == "buy":
-        st.markdown(
-            f"- You make money if NIFTY ends {outside}.\n"
-            f"- You lose money if it ends {inside}.\n"
-            f"- The most you can lose is the **{worst}** you pay at the start."
-        )
-        return
-    st.markdown(
-        f"- You are paid **{best}** at the start. That's the most you can make.\n"
-        f"- You keep some or all of it if NIFTY ends {inside}.\n"
-        f"- You lose money if it ends {outside}."
-    )
-    if worst == "No limit":
+    if worst == UNLIMITED:
         st.error("**Your loss has no limit.** NIFTY can keep rising, and so can your loss.")
+    elif any(leg["action"] == "sell" for leg in trade["legs"]):
+        # Only mention 0 if the loss is still growing below the lowest strike
+        lowest = min(leg["strike"] for leg in trade["legs"])
+        still_growing = profit_per_unit(trade["legs"], 0) < profit_per_unit(trade["legs"], lowest)
+        at_zero = round(-profit_per_unit(trade["legs"], 0) * result["total_units"], 2)
+        ending = ", if NIFTY fell all the way to 0" if still_growing and at_zero == worst else ""
+        st.error(f"**You could lose up to {rupees(worst)}**{ending}.")
+
+
+def pick_endings(trade, breakevens):
+    """A low, a middle and a high NIFTY level to show the sums for."""
+    strikes = [leg["strike"] for leg in trade["legs"]]
+    important = strikes + breakevens
+    if len(strikes) == 1 and breakevens:
+        middle = breakevens[0]
     else:
-        st.error(f"**You could lose up to {worst}**, if NIFTY fell all the way to 0.")
+        middle = round((min(strikes) + max(strikes)) / 2)
+    low = max(0, int(min(important) - 200) // 50 * 50)
+    high = -(-int(max(important) + 200) // 50) * 50
+    return [low, middle, high]
 
 
-def show_nifty():
-    """The whole NIFTY page."""
-    trade = ask_strategy()
-    if trade is None:
-        return
+def show_endings(trade, result):
+    """The sums, step by step, for three possible endings."""
+    for letter, level in zip("ABC", pick_endings(trade, result["breakevens"])):
+        total = 0
+        rows = ["| Option | Pays | Premium | Per unit | Units | Result |", "|---|---|---|---|---|---|"]
+        for leg in trade["legs"]:
+            per_unit = leg_profit(leg, level)
+            units = leg["lots"] * result["lot_size"]
+            total += per_unit * units
+            sign = 1 if leg["action"] == "buy" else -1
+            pays = per_unit + sign * leg["premium"]
+            rows.append(
+                f"| {leg['action'].capitalize()} {points(leg['strike'])} {leg['type']} "
+                f"| {rupees(round(pays, 2))} | {rupees(-sign * leg['premium'])} "
+                f"| {rupees(round(per_unit, 2))} | × {units:,} "
+                f"| {rupees(round(per_unit * units, 2))} |"
+            )
+        total = round(total, 2)
+        if total > 0:
+            badge = f":green-badge[Profit: {rupees(total)}]"
+        elif total < 0:
+            badge = f":red-badge[Loss: {rupees(-total)}]"
+        else:
+            badge = ":gray-badge[Break even: ₹0]"
+        with st.container(border=True, key=f"scenario_{letter}"):
+            st.markdown(f"**NIFTY ends at {points(level)}** {badge}")
+            st.markdown("\n".join(rows))
+    st.caption("Pays + Premium = Per unit. Per unit × Units = Result. "
+               "A minus sign means money going out.")
+
+
+def show_trade(trade):
+    """Everything about one trade, from the big numbers to the small sums."""
     result = analyze(trade)
-    evens = " and ".join(points(b) for b in result["breakevens"])
+    evens = " and ".join(points(b) for b in result["breakevens"]) or "None"
 
     with st.container(key="summary"):
         left, right = st.columns(2)
@@ -190,7 +311,7 @@ def show_nifty():
                   evens, border=True)
     unit = result["per_unit"]
     st.caption(
-        f"For {result['total_units']:,} units (lots × {result['lot_size']}). "
+        f"1 lot = {result['lot_size']} units. "
         f"Per unit: max loss {rupees(unit['max_loss']).lower()}, "
         f"max profit {rupees(unit['max_profit']).lower()}."
     )
@@ -202,6 +323,10 @@ def show_nifty():
 
     st.subheader("What's the risk?", divider="violet")
     explain_risk(trade, result)
+    st.subheader("What does this trade mean?", divider="blue")
+    explain_legs(trade)
+    st.subheader("Three possible endings", divider="violet")
+    show_endings(trade, result)
     st.caption(
         "This is the result at expiry only. It leaves out brokerage and taxes. "
         "This is an explanation, not financial advice."

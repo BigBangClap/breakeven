@@ -2,19 +2,25 @@ from pathlib import Path
 
 import streamlit as st
 
-from ai_reader import AIReaderError, ai_is_ready, tidy_with_ai
-from beginner import build_trade, choose_example
-from explain import safe, show_explanation
-from nifty import show_nifty
-from trade import read_trade
+from ai_reader import AIReaderError, ai_is_ready, read_with_ai
+from nifty import ask_strategy, choose_example, describe, show_trade
+from trade_reader import read_nifty_trade
+
+HOW_TO_WRITE = "Try writing it like: Buy a 24000 straddle, call 150, put 140"
 
 
 def type_trade():
     """The box for people who already have a trade. Returns the trade, or None."""
     text = st.text_area(
-        "Describe your trade", placeholder="Buy 1 AAPL 200 call for $5", max_chars=500
+        "Describe your NIFTY trade",
+        placeholder="Buy a 24000 straddle, call 150, put 140",
+        max_chars=500,
     )
-    st.caption(safe("Use the price per share: $5 means $500 for one contract."))
+    st.caption(
+        "Give the premium per unit, as your broker app shows it. "
+        "More examples: *Sell 2 lots 24200 call at 80* or "
+        "*Buy 23800/24200 strangle, call 80, put 70*."
+    )
 
     use_ai = ai_is_ready()
     if use_ai:
@@ -23,23 +29,21 @@ def type_trade():
     if not st.button("Explain my trade", type="primary"):
         return None
 
-    trade = read_trade(text)
-    problem = (
-        "I couldn't read that trade. Try writing it like: Buy 1 AAPL 200 call for $5"
-    )
+    trade = read_nifty_trade(text)
+    problem = f"I couldn't read that trade. {HOW_TO_WRITE}"
 
     # Only ask the AI when our own free reader couldn't understand
     if trade is None and use_ai and text.strip():
         try:
             with st.spinner("Reading your trade..."):
-                sentence = tidy_with_ai(text)
-            trade = read_trade(sentence)
-            st.info(safe(f"I read that as: **{sentence}**. Is that right?"))
+                trade = read_with_ai(text)
         except AIReaderError as error:
             problem = str(error)
 
     if trade is None:
-        st.warning(safe(problem))
+        st.warning(problem.replace("$", r"\$"))
+    else:
+        st.info(f"I read that as: **{describe(trade)}**. Is that right?")
     return trade
 
 
@@ -59,16 +63,15 @@ st.html(
 with st.container(key="hero"):
     st.title("BreakEven", text_alignment="center")
     st.markdown(
-        "See what an options trade could do to your money, in plain English.",
+        "See what a NIFTY options trade could do to your money, in plain English.",
         text_alignment="center",
     )
 
-# Four ways to start, depending on how much the person already knows
+# Three ways to start, depending on how much the person already knows
 ways_to_start = {
     ":material/lightbulb: **I'm new** *Show me an example*": choose_example,
-    ":material/tune: **Build your own** *Pick your own numbers*": build_trade,
+    ":material/tune: **Build your own** *Pick your own numbers*": ask_strategy,
     ":material/edit: **I have a trade** *Type it in yourself*": type_trade,
-    ":material/show_chart: **NIFTY strategies** *Straddles, strangles and more*": show_nifty,
 }
 way = st.segmented_control(
     "How do you want to start?",
@@ -80,10 +83,4 @@ way = st.segmented_control(
 trade = ways_to_start[way]() if way else None
 
 if trade is not None:
-    if trade["kind"] == "put" and trade["price"] >= trade["strike"]:
-        st.warning(
-            "The option costs as much as its strike price or more, which doesn't "
-            "happen in real life. Please check the numbers."
-        )
-    else:
-        show_explanation(trade)
+    show_trade(trade)
