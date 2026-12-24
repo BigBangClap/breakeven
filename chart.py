@@ -8,7 +8,10 @@ import pandas as pd
 from trade import profit_at
 
 BLUE = "#338ced"
-GRAY = "#808080"
+GRAY = "#a3a1b8"
+GREEN = "#0aac23"
+RED = "#dc3c3d"
+TEXT = "#f1effa"
 
 
 def chart_prices(trade, breakeven):
@@ -55,6 +58,28 @@ def profit_chart(trade, breakeven):
         .encode(y="profit:Q")
     )
 
+    # Color the space where you make money green, and where you lose it red
+    prices = data["stock"]
+    areas = []
+    for name, color, part, shift in [
+        ("Profit", GREEN, data["profit"].clip(lower=0), -12),
+        ("Loss", RED, data["profit"].clip(upper=0), 14),
+    ]:
+        side = pd.DataFrame({"stock": prices, "profit": part})
+        areas.append(
+            alt.Chart(side).mark_area(color=color, opacity=0.28).encode(x=x, y=y)
+        )
+        # Write what the color means in the middle of that side
+        used = prices[part != 0]
+        label = pd.DataFrame(
+            {"stock": [(used.min() + used.max()) / 2], "profit": [0], "label": [name]}
+        )
+        areas.append(
+            alt.Chart(label)
+            .mark_text(color=TEXT, dy=shift, fontSize=14, fontWeight="bold")
+            .encode(x="stock:Q", y="profit:Q", text="label:N")
+        )
+
     # A dashed line marking the breakeven price, with its name on top
     mark = alt.Chart(
         pd.DataFrame(
@@ -84,6 +109,9 @@ def profit_chart(trade, breakeven):
         .add_params(hover)
     )
 
-    return (zero + breakeven_line + breakeven_label + line + points).properties(
+    return alt.layer(
+        *areas, zero, breakeven_line, breakeven_label, line, points
+    ).properties(
+        background="transparent",
         height=340, padding={"top": 24, "left": 5, "right": 15, "bottom": 5}
     )

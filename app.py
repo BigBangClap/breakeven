@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import streamlit as st
 
 from ai_reader import AIReaderError, ai_is_ready, tidy_with_ai
@@ -17,7 +19,7 @@ def type_trade():
     if use_ai:
         st.caption("If I can't read your sentence myself, I send it to Claude (AI).")
 
-    if not st.button("Explain my trade"):
+    if not st.button("Explain my trade", type="primary"):
         return None
 
     trade = read_trade(text)
@@ -40,21 +42,38 @@ def type_trade():
     return trade
 
 
+# The name and picture on the browser tab
+st.set_page_config(page_title="BreakEven", page_icon="⚖️")
+
+# The styling, and the soft shapes that drift behind the page
+st.html(Path(__file__).with_name("style.css"))
+st.html(
+    '<div aria-hidden="true">'
+    '<div class="blob blob-violet"></div><div class="blob blob-blue"></div>'
+    '<div class="blob blob-orange"></div><div class="blob blob-pink"></div>'
+    "</div>"
+)
+
 # The big heading at the top of the page
-st.title("BreakEven")
-st.markdown("See what an options trade could do to your money, in plain English.")
+with st.container(key="hero"):
+    st.title("BreakEven", text_alignment="center")
+    st.markdown(
+        "See what an options trade could do to your money, in plain English.",
+        text_alignment="center",
+    )
 
 # Three ways to start, depending on how much the person already knows
 ways_to_start = {
-    "I'm new, show me an example": choose_example,
-    "Build your own": build_trade,
-    "I already have a trade": type_trade,
+    ":material/lightbulb: **I'm new** *Show me an example*": choose_example,
+    ":material/tune: **Build your own** *Pick your own numbers*": build_trade,
+    ":material/edit: **I have a trade** *Type it in yourself*": type_trade,
 }
 way = st.segmented_control(
     "How do you want to start?",
     list(ways_to_start),
-    default="I'm new, show me an example",
+    default=list(ways_to_start)[0],
     key="way",
+    width="stretch",
 )
 trade = ways_to_start[way]() if way else None
 

@@ -1,0 +1,14 @@
+# The look of the app. No passwords or keys belong in this file.
+# The moving background and big cards are in style.css.
+[theme]
+base = "dark"
+primaryColor = "#6d4dff"
+backgroundColor = "#08080f"
+secondaryBackgroundColor = "#1a1a28"
+textColor = "#f1effa"
+borderColor = "#37364d"
+font = "Nunito:https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap"
+headingFontWeights = [800, 800, 700, 700, 700, 700]
+metricValueFontWeight = 800
+baseRadius = "large"
+paddingTop = "2rem"

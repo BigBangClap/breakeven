@@ -5,8 +5,8 @@ import streamlit as st
 from trade import read_trade
 
 EXAMPLES = {
-    "I think a stock will go up": "Buy 1 AAPL 200 call for $5",
-    "I think a stock will go down": "Buy 1 AAPL 200 put for $5",
+    ":material/trending_up: I think a stock will go up": "Buy 1 AAPL 200 call for $5",
+    ":material/trending_down: I think a stock will go down": "Buy 1 AAPL 200 put for $5",
 }
 
 # A few well-known companies, so nobody has to know the short symbols
@@ -47,6 +47,7 @@ def build_trade():
         "Do you think its stock price will go up or down?",
         ["Up", "Down"],
         default="Up",
+        format_func=lambda way: f":material/trending_{way.lower()}: {way}",
         key="direction",
     )
 

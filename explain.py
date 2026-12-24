@@ -85,7 +85,7 @@ def show_meaning(trade, numbers):
         f"{trade['action'].capitalize()} {count} {ticker} "
         f"{strike[1:]} {kind} for {price}"
     )
-    st.subheader(safe(f"1. What does “{sentence}” mean?"))
+    st.subheader(safe(f"1. What does “{sentence}” mean?"), divider="violet")
     write(f"""
 | Part | Meaning |
 |---|---|
@@ -163,15 +163,15 @@ def show_scenario(letter, trade, numbers, stock_price):
     used = stock_price > strike if is_call else stock_price < strike
 
     if result > 0:
-        badge = f":green-badge[Profit: {money(result)}]"
+        face, badge = "😀", f":green-badge[Profit: {money(result)}]"
     elif result < 0:
-        badge = f":red-badge[Loss: {money(-result)}]"
+        face, badge = "😟", f":red-badge[Loss: {money(-result)}]"
     else:
-        badge = ":gray-badge[Profit: $0]"
+        face, badge = "😐", ":gray-badge[Profit: $0]"
 
     direction = "rises" if stock_price > strike else "falls"
-    with st.container(border=True):
-        write(f"**Scenario {letter}: {ticker} {direction} to {now}** {badge}")
+    with st.container(border=True, key=f"scenario_{letter}"):
+        write(f"{face} **Scenario {letter}: {ticker} {direction} to {now}** {badge}")
 
         if used:
             show_used_math(trade, numbers, stock_price)
@@ -209,7 +209,7 @@ def show_scenarios(trade, numbers):
     right = "buy" if trade["kind"] == "call" else "sell"
     owner = "You have" if trade["action"] == "buy" else "The buyer has"
 
-    st.subheader("2. What could happen on the end date?")
+    st.subheader("2. What could happen on the end date?", divider="blue")
     write(
         f"Every option has an end date, called its **expiration**. Suppose {ticker} "
         f"is trading at {strike} today. {owner} a contract that says:"
@@ -232,7 +232,7 @@ def show_breakeven(trade, numbers):
     win, lose = ("above", "below") if buying == is_call else ("below", "above")
     low, high = (strike, even) if is_call else (even, strike)
 
-    st.subheader(safe(f"3. The most important number: {even}"))
+    st.subheader(safe(f"3. The most important number: {even}"), divider="violet")
     write(f"""
 - {ticker} **{win}** {even}: you make money.
 - {ticker} **at** {even}: you break even.
@@ -247,11 +247,13 @@ def show_breakeven(trade, numbers):
     part = "lose only part of what you paid" if buying else "keep only part of what you were paid"
     write(f"If {ticker} ends between {low} and {high}, you {part}.")
 
-    write("**Your profit or loss on the end date**")
-    st.altair_chart(
-        profit_chart(trade, breakeven),
-        alt=f"You make money if {ticker} ends {win} {even} and lose money {lose} it",
-    )
+    with st.container(key="graph"):
+        write("**Your profit or loss on the end date**")
+        st.altair_chart(
+            profit_chart(trade, breakeven),
+            alt=f"You make money if {ticker} ends {win} {even} and lose money {lose} it",
+        )
+
     best, worst = numbers["max_profit"], numbers["max_loss"]
     best_text = "no limit" if best is None else money(best)
     worst_text = "no limit" if worst is None else money(worst)
@@ -301,7 +303,7 @@ def show_reason(trade, numbers):
 
     if trade["action"] == "buy":
         catch += " If it moves too late, you can still lose everything you paid."
-    st.subheader(f"4. Why would someone {trade['action']} this?")
+    st.subheader(f"4. Why would someone {trade['action']} this?", divider="blue")
     write(reason)
     write(f"**The catch:** {catch}")
 
@@ -309,7 +311,7 @@ def show_reason(trade, numbers):
 def show_leaving_early(trade):
     """Section 5: you don't have to wait for the end date."""
     price, strike = money(trade["price"]), money(trade["strike"])
-    st.subheader("5. Do you have to wait until the end date?")
+    st.subheader("5. Do you have to wait until the end date?", divider="violet")
 
     if trade["action"] == "buy":
         use = "buy" if trade["kind"] == "call" else "sell"
@@ -339,7 +341,21 @@ The buyer can often choose to use the option early too, so you may not get to pi
             "Selling an option means getting paid now for taking on a risk. The "
             "most you can make is what you were paid, and you can lose far more."
         )
-    st.info(idea, title="The big idea")
+    st.info(idea, title="The big idea", icon=":material/lightbulb:")
+
+
+def show_summary(numbers):
+    """Three big numbers at the top, so the main points are seen first."""
+    best, worst = numbers["max_profit"], numbers["max_loss"]
+    summary = [
+        ("Most you can lose", worst, ":material/trending_down:"),
+        ("Breakeven price", numbers["breakeven"], ":material/balance:"),
+        ("Most you can make", best, ":material/trending_up:"),
+    ]
+    with st.container(key="summary"):
+        for column, (label, amount, icon) in zip(st.columns(3), summary):
+            value = "No limit" if amount is None else safe(money(amount))
+            column.metric(label, value, icon=icon, border=True)
 
 
 def show_explanation(trade):
@@ -350,6 +366,7 @@ def show_explanation(trade):
             "Selling options can lose much more than you're paid. This assumes "
             "you're opening a new trade and don't own the shares."
         )
+    show_summary(numbers)
     show_meaning(trade, numbers)
     show_scenarios(trade, numbers)
     show_breakeven(trade, numbers)

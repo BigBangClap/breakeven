@@ -1,0 +1,113 @@
+/* Extra styling that Streamlit's own settings can't do. */
+
+/* ---- The flowing background ---- */
+.blob {
+  position: fixed;
+  pointer-events: none; /* clicks go through to the page */
+  border-radius: 58% 42% 37% 63% / 45% 55% 45% 55%;
+  filter: blur(38px);
+  opacity: 0.34;
+  animation: drift 38s ease-in-out infinite alternate;
+}
+.blob-violet { width: 460px; height: 420px; top: -90px; left: -110px; background: #6a35ff; }
+.blob-blue { width: 380px; height: 430px; top: 42%; right: -130px; background: #1f45ff; animation-duration: 46s; animation-delay: -14s; }
+.blob-orange { width: 270px; height: 250px; top: 6%; right: 9%; background: #ff6a3d; opacity: 0.22; animation-duration: 52s; animation-delay: -25s; }
+.blob-pink { width: 340px; height: 300px; bottom: -110px; left: 14%; background: #c23a9b; opacity: 0.24; animation-duration: 44s; animation-delay: -8s; }
+
+@keyframes drift {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  35% { transform: translate(9vw, 7vh) rotate(70deg) scale(1.14); }
+  70% { transform: translate(-6vw, 12vh) rotate(150deg) scale(0.92); }
+  100% { transform: translate(5vw, -7vh) rotate(230deg) scale(1.08); }
+}
+
+/* Keep it still for people who asked their computer for less motion */
+@media (prefers-reduced-motion: reduce) {
+  .blob { animation: none; }
+}
+
+/* ---- The big title ---- */
+.st-key-hero h1 {
+  font-size: clamp(3rem, 11vw, 5.2rem);
+  background: linear-gradient(95deg, #8a63ff 12%, #d45fae 52%, #ff7a4d 88%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---- The three big cards for choosing how to start ---- */
+.st-key-way [role="radiogroup"] {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.9rem;
+  width: 100%;
+}
+.st-key-way [role="radio"] {
+  width: 100%;
+  height: auto;
+  min-height: 10.5rem;
+  margin: 0;
+  padding: 1.1rem 0.8rem;
+  border: 2px solid #4a4866 !important; /* Streamlit hides some edges otherwise */
+  border-radius: 1.3rem !important;
+  background: rgba(24, 24, 38, 0.82);
+  color: #f1effa;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+.st-key-way [role="radio"]:hover { transform: translateY(-3px); border-color: #8a63ff !important; }
+.st-key-way [role="radio"][aria-checked="true"] {
+  border-color: #a78bff !important;
+  background: linear-gradient(140deg, #5a35e8, #a03a86);
+  color: #ffffff !important;
+}
+.st-key-way [role="radio"] > div > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: normal;
+}
+.st-key-way [role="radio"] span { overflow: visible; }
+.st-key-way [role="radio"] > div > span > span:first-child { width: auto; height: auto; }
+.st-key-way [role="radio"] [translate="no"] { font-size: 2.5rem; width: auto; height: auto; line-height: 1; }
+.st-key-way [role="radio"] p { text-align: center; line-height: 1.35; white-space: normal; }
+.st-key-way [role="radio"] strong { display: block; font-size: 1.2rem; }
+.st-key-way [role="radio"] em { display: block; margin-top: 0.2rem; font-style: normal; font-size: 0.95rem; }
+
+/* On a phone, stack the cards and lay each one out sideways */
+@media (max-width: 640px) {
+  .st-key-way [role="radiogroup"] { grid-template-columns: 1fr; gap: 0.7rem; }
+  .st-key-way [role="radio"] { min-height: 5rem; }
+  .st-key-way [role="radio"] > div > span { flex-direction: row; gap: 0.9rem; }
+  .st-key-way [role="radio"] p { text-align: left; }
+  .st-key-way [role="radio"] > div { width: 100%; justify-content: flex-start; }
+}
+
+/* ---- Bigger example buttons ---- */
+.st-key-example [role="radiogroup"], .st-key-direction [role="radiogroup"] { gap: 0.7rem; }
+.st-key-example [role="radio"], .st-key-direction [role="radio"] {
+  height: auto;
+  min-height: 3.3rem;
+  margin: 0;
+  padding: 0.6rem 1.2rem;
+  border: 2px solid #4a4866 !important;
+  border-radius: 1rem !important;
+  background: rgba(24, 24, 38, 0.82);
+}
+.st-key-example [role="radio"]:hover, .st-key-direction [role="radio"]:hover { border-color: #8a63ff !important; }
+.st-key-example [role="radio"][aria-checked="true"], .st-key-direction [role="radio"][aria-checked="true"] {
+  border-color: #a78bff !important;
+  background: linear-gradient(140deg, #5a35e8, #a03a86);
+  color: #ffffff !important;
+}
+.st-key-example [role="radio"] p, .st-key-direction [role="radio"] p { font-size: 1.05rem; }
+
+/* ---- See-through bar at the very top ---- */
+[data-testid="stHeader"] { background: rgba(8, 8, 15, 0.35); backdrop-filter: blur(14px); }
+
+/* ---- Solid boxes, so the background never makes words hard to read ---- */
+[class*="st-key-scenario_"], .st-key-summary [data-testid="stMetric"], .st-key-graph {
+  position: relative; /* sit in front of the drifting shapes */
+  background: rgba(20, 20, 32, 0.86);
+}
+.st-key-graph { padding: 1rem; border-radius: 1rem; }
