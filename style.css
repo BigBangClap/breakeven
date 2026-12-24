@@ -35,10 +35,10 @@
   color: transparent;
 }
 
-/* ---- The three big cards for choosing how to start ---- */
+/* ---- The four big cards for choosing how to start ---- */
 .st-key-way [role="radiogroup"] {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 0.9rem;
   width: 100%;
 }

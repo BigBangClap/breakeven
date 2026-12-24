@@ -5,6 +5,7 @@ import streamlit as st
 from ai_reader import AIReaderError, ai_is_ready, tidy_with_ai
 from beginner import build_trade, choose_example
 from explain import safe, show_explanation
+from nifty import show_nifty
 from trade import read_trade
 
 
@@ -62,11 +63,12 @@ with st.container(key="hero"):
         text_alignment="center",
     )
 
-# Three ways to start, depending on how much the person already knows
+# Four ways to start, depending on how much the person already knows
 ways_to_start = {
     ":material/lightbulb: **I'm new** *Show me an example*": choose_example,
     ":material/tune: **Build your own** *Pick your own numbers*": build_trade,
     ":material/edit: **I have a trade** *Type it in yourself*": type_trade,
+    ":material/show_chart: **NIFTY strategies** *Straddles, strangles and more*": show_nifty,
 }
 way = st.segmented_control(
     "How do you want to start?",
