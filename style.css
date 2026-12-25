@@ -36,6 +36,7 @@
 }
 
 /* ---- The three big cards for choosing how to start ---- */
+.st-key-way label p { font-size: 1.35rem; font-weight: 700; }
 .st-key-way [role="radiogroup"] {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

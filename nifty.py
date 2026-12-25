@@ -267,24 +267,49 @@ def pick_endings(trade, breakevens):
     return [low, middle, high]
 
 
+def tell_ending(start, end, total):
+    """Say one ending in words. Minus amounts are money the person pays."""
+    if start < 0:
+        first = f"You paid {rupees(-start)} at the start."
+    elif start > 0:
+        first = f"You were paid {rupees(start)} at the start."
+    else:
+        first = "At the start, the money in and out cancels out."
+    if end > 0:
+        second = f"At the end, you get {rupees(end)}."
+    elif end < 0:
+        second = f"At the end, you must pay {rupees(-end)}."
+    else:
+        second = "At the end, no money changes hands."
+    if total > 0:
+        third = f"So you've **made {rupees(total)}**."
+    elif total < 0:
+        third = f"So you've **lost {rupees(-total)}**."
+    else:
+        third = "So you **break even**."
+    return f"{first} {second} {third}"
+
+
 def show_endings(trade, result):
-    """The sums, step by step, for three possible endings."""
+    """Three possible endings in words, with the sums tucked away."""
     for letter, level in zip("ABC", pick_endings(trade, result["breakevens"])):
-        total = 0
-        rows = ["| Option | Pays | Premium | Per unit | Units | Result |", "|---|---|---|---|---|---|"]
+        total = start = 0
+        sums = []
         for leg in trade["legs"]:
             per_unit = leg_profit(leg, level)
             units = leg["lots"] * result["lot_size"]
             total += per_unit * units
             sign = 1 if leg["action"] == "buy" else -1
             pays = per_unit + sign * leg["premium"]
-            rows.append(
-                f"| {leg['action'].capitalize()} {points(leg['strike'])} {leg['type']} "
-                f"| {rupees(round(pays, 2))} | {rupees(-sign * leg['premium'])} "
-                f"| {rupees(round(per_unit, 2))} | × {units:,} "
-                f"| {rupees(round(per_unit * units, 2))} |"
+            start -= sign * leg["premium"] * units
+            # A buyer gets the payout minus the premium. A seller is the other way round.
+            first, second = (pays, leg["premium"]) if sign == 1 else (leg["premium"], -pays)
+            sums.append(
+                f"- **{leg['action'].capitalize()} {points(leg['strike'])} {leg['type']}:** "
+                f"({rupees(round(first, 2))} − {rupees(round(second, 2))}) × {units:,} units "
+                f"= **{rupees(round(per_unit * units, 2))}**"
             )
-        total = round(total, 2)
+        total, start = round(total, 2), round(start, 2)
         if total > 0:
             badge = f":green-badge[Profit: {rupees(total)}]"
         elif total < 0:
@@ -293,9 +318,18 @@ def show_endings(trade, result):
             badge = ":gray-badge[Break even: ₹0]"
         with st.container(border=True, key=f"scenario_{letter}"):
             st.markdown(f"**NIFTY ends at {points(level)}** {badge}")
-            st.markdown("\n".join(rows))
-    st.caption("Pays + Premium = Per unit. Per unit × Units = Result. "
-               "A minus sign means money going out.")
+            st.markdown(tell_ending(start, round(total - start, 2), total))
+            with st.expander("Show me the math", icon=":material/calculate:",
+                             key=f"math_{letter}"):
+                if len(sums) > 1:
+                    sums.append(f"- **Add them up:** {rupees(total)}")
+                st.markdown("\n".join(sums))
+                notes = []
+                if any(leg["action"] == "buy" for leg in trade["legs"]):
+                    notes.append("**Buy:** what the option pays you, minus the premium you paid.")
+                if any(leg["action"] == "sell" for leg in trade["legs"]):
+                    notes.append("**Sell:** the premium you got, minus what you must pay.")
+                st.caption(" ".join(notes) + " A minus sign in the answer means a loss.")
 
 
 def show_trade(trade):

@@ -61,9 +61,14 @@ st.html(
 
 # The big heading at the top of the page
 with st.container(key="hero"):
-    st.title("BreakEven", text_alignment="center")
+    st.title("BreakEven", anchor=False, text_alignment="center")
     st.markdown(
         "See what a NIFTY options trade could do to your money, in plain English.",
+        text_alignment="center",
+    )
+    st.markdown(
+        "**What's an option?** It's a deal you pay a fee for. "
+        "It pays you if NIFTY moves your way by a set date.",
         text_alignment="center",
     )
 
