@@ -4,7 +4,7 @@ import streamlit as st
 
 from ai_reader import AIReaderError, ai_is_ready, read_with_ai
 from nifty import ask_strategy, choose_example, describe, show_trade
-from trade_reader import read_nifty_trade
+from trade_reader import read_nifty_trade, what_is_missing
 
 HOW_TO_WRITE = "Try writing it like: Buy a 24000 straddle, call 150, put 140"
 
@@ -30,10 +30,11 @@ def type_trade():
         return None
 
     trade = read_nifty_trade(text)
-    problem = f"I couldn't read that trade. {HOW_TO_WRITE}"
+    missing = what_is_missing(text) if trade is None else None
+    problem = missing or f"I couldn't read that trade. {HOW_TO_WRITE}"
 
-    # Only ask the AI when our own free reader couldn't understand
-    if trade is None and use_ai and text.strip():
+    # Only ask the AI when our own free reader couldn't tell what's wrong
+    if trade is None and missing is None and use_ai and text.strip():
         try:
             with st.spinner("Reading your trade..."):
                 trade = read_with_ai(text)

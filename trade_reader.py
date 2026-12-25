@@ -99,3 +99,44 @@ def read_nifty_trade(text):
         return None
     trade = {"underlying": "NIFTY", "legs": legs}
     return trade if looks_right(trade) else None
+
+
+NO_PRICE = re.compile(START + NUMBER + r" (call|put)")
+NO_PRICE_PAIR = re.compile(
+    START + NUMBER + r"(?: ?(?:/|-|and) ?" + NUMBER + r")? (straddle|strangle)"
+)
+
+
+def what_is_missing(text):
+    """Say what to add if a trade is nearly complete. Returns None if we can't tell."""
+    text = tidy(text)
+    single, pair = NO_PRICE.fullmatch(text), NO_PRICE_PAIR.fullmatch(text)
+    if single:
+        action, lots, strike, kind = single.groups()
+        name, prices = f"{strike} {kind}", "at 150"
+    elif pair:
+        action, lots, first, second, kind = pair.groups()
+        if (kind == "strangle") != (second is not None):
+            return None
+        strikes = f"{first}/{second}" if second else first
+        name, prices = f"{strikes} {kind}", "call 150, put 140"
+    else:
+        # Everything is there except the word buy or sell
+        if not text.startswith(("buy", "sell")) and read_nifty_trade("buy " + text):
+            return "Are you buying or selling? Start with the word Buy or Sell."
+        return None
+
+    size = f"{lots} {'lot' if int(lots) == 1 else 'lots'} " if lots else ""
+    example = f"{(action or 'buy').capitalize()} {size}NIFTY {name}"
+    example += f", {prices}" if pair else f" {prices}"
+    if read_nifty_trade(example) is None:
+        return None  # something else is wrong too, such as an impossible strike
+    if action is None:
+        question = "Are you buying or selling, and what's the premium (the price per unit)?"
+    elif pair:
+        question = "What are the call and put premiums (the prices per unit)?"
+    elif action == "sell":
+        question = "What premium (price per unit) did you get?"
+    else:
+        question = "What premium (price per unit) did you pay?"
+    return f"{question} Try: {example}"

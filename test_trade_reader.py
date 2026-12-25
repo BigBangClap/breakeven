@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 import ai_reader
-from trade_reader import read_nifty_trade
+from trade_reader import read_nifty_trade, what_is_missing
 
 
 def leg(action, kind, strike, premium, lots=1):
@@ -38,6 +38,32 @@ def test_reads(text, legs):
 ])
 def test_refuses_instead_of_guessing(text):
     assert read_nifty_trade(text) is None
+
+
+@pytest.mark.parametrize("text,question,example", [
+    ("buy nifty 24000 call", "did you pay?", "Buy NIFTY 24000 call at 150"),
+    ("sell 2 lots 24200 put", "did you get?", "Sell 2 lots NIFTY 24200 put at 150"),
+    ("24000 call", "buying or selling", "Buy NIFTY 24000 call at 150"),
+    ("buy 24000 straddle", "call and put premiums",
+     "Buy NIFTY 24000 straddle, call 150, put 140"),
+    ("sell 23800/24200 strangle", "call and put premiums",
+     "Sell NIFTY 23800/24200 strangle, call 150, put 140"),
+])
+def test_says_what_is_missing(text, question, example):
+    message = what_is_missing(text)
+    assert question in message and message.endswith(f"Try: {example}")
+    assert read_nifty_trade(example)
+
+
+def test_asks_buy_or_sell_when_only_that_is_missing():
+    assert "Buy or Sell" in what_is_missing("24000 call at 150")
+
+
+@pytest.mark.parametrize("text", [
+    "", "hello", "buy 200 call", "buy 24000 strangle", "buy banknifty 52000 call",
+])
+def test_gives_no_hint_when_unsure(text):
+    assert what_is_missing(text) is None
 
 
 def fake_claude(problem=None, legs=()):
