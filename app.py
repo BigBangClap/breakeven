@@ -30,11 +30,10 @@ def type_trade():
         return None
 
     trade = read_nifty_trade(text)
-    missing = what_is_missing(text) if trade is None else None
-    problem = missing or f"I couldn't read that trade. {HOW_TO_WRITE}"
+    problem = what_is_missing(text) or f"I couldn't read that trade. {HOW_TO_WRITE}"
 
-    # Only ask the AI when our own free reader couldn't tell what's wrong
-    if trade is None and missing is None and use_ai and text.strip():
+    # Only ask the AI when our own free reader couldn't understand
+    if trade is None and use_ai and text.strip():
         try:
             with st.spinner("Reading your trade..."):
                 trade = read_with_ai(text)

@@ -40,32 +40,6 @@ def test_refuses_instead_of_guessing(text):
     assert read_nifty_trade(text) is None
 
 
-@pytest.mark.parametrize("text,question,example", [
-    ("buy nifty 24000 call", "did you pay?", "Buy NIFTY 24000 call at 150"),
-    ("sell 2 lots 24200 put", "did you get?", "Sell 2 lots NIFTY 24200 put at 150"),
-    ("24000 call", "buying or selling", "Buy NIFTY 24000 call at 150"),
-    ("buy 24000 straddle", "call and put premiums",
-     "Buy NIFTY 24000 straddle, call 150, put 140"),
-    ("sell 23800/24200 strangle", "call and put premiums",
-     "Sell NIFTY 23800/24200 strangle, call 150, put 140"),
-])
-def test_says_what_is_missing(text, question, example):
-    message = what_is_missing(text)
-    assert question in message and message.endswith(f"Try: {example}")
-    assert read_nifty_trade(example)
-
-
-def test_asks_buy_or_sell_when_only_that_is_missing():
-    assert "Buy or Sell" in what_is_missing("24000 call at 150")
-
-
-@pytest.mark.parametrize("text", [
-    "", "hello", "buy 200 call", "buy 24000 strangle", "buy banknifty 52000 call",
-])
-def test_gives_no_hint_when_unsure(text):
-    assert what_is_missing(text) is None
-
-
 def fake_claude(problem=None, legs=()):
     details = ai_reader.TradeDetails(problem=problem, legs=list(legs))
     answer = SimpleNamespace(parsed_output=details, stop_reason="end_turn")
@@ -85,3 +59,19 @@ def test_claudes_answer_becomes_our_format():
 def test_claude_problems_are_explained(claude):
     with pytest.raises(ai_reader.AIReaderError):
         ai_reader.read_with_ai("...", claude)
+
+
+@pytest.mark.parametrize("text,words", [
+    ("buy nifty 24000 call", "What's the premium"),
+    ("nifty 24000 call at 150", "buying or selling"),
+    ("buy call at 150", "Which strike"),
+    ("buy 24000 straddle for 290", "two premiums"),
+    ("buy nifty 24k straddle at 150 and 140", "Which premium"),
+    ("buy 2 lots 24000 call at 150 and 24000 put", "premium for each option"),
+    ("should I buy this?", "need a NIFTY trade"),
+    ("hello", "need a NIFTY trade"),
+    ("", "need a NIFTY trade"),
+])
+def test_says_what_is_missing(text, words):
+    assert read_nifty_trade(text) is None
+    assert words in what_is_missing(text)
